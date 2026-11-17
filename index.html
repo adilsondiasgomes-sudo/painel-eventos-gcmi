@@ -978,9 +978,15 @@ body[data-screen="form"] .app{max-width:1360px;}
 .seg button[data-tipo=operacional].active{color:var(--amber);}
 .seg button[data-tipo=administrativo].active{color:var(--cyan);}
 
+/* v9.4: linhas da grade de cards (Agenda, Agenda do Cmt, Logistica,
+   Viaturas, Licitacoes) esticavam TODO card da mesma fileira pra altura
+   do card mais alto dela (comportamento padrao do CSS Grid), deixando um
+   vao vazio enorme dentro dos cards mais curtos -- reportado pelo DG como
+   espaco desperdicado na tela da Agenda. align-items:start faz cada card
+   assumir so a propria altura de conteudo dentro da fileira. */
 .event-grid{
   display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));
-  grid-auto-rows:min-content;align-content:start;
+  grid-auto-rows:min-content;align-content:start;align-items:start;
   gap:16px;
 }
 .event-card{
@@ -2553,7 +2559,7 @@ table.ev-table tbody tr:last-child td{border-bottom:none;}
 
     <div class="cfg-pane" data-cfgpane="sobre">
       <div class="panel">
-        <div class="panel-head"><span class="idx">i</span><h3>Sobre o Painel</h3><button class="version-badge" id="btnVersionLog" title="Relatório técnico de evolução do sistema" type="button">v9.3 · Relatório Técnico</button></div>
+        <div class="panel-head"><span class="idx">i</span><h3>Sobre o Painel</h3><button class="version-badge" id="btnVersionLog" title="Relatório técnico de evolução do sistema" type="button">v9.4 · Relatório Técnico</button></div>
         <div class="about-box">
           <p>Este é o <strong>Painel de Eventos</strong> da Guarda Municipal de Ipatinga (GCMI), já consolidado para o lançamento e o planejamento dos eventos operacionais especiais e administrativos, restando ajustes de polimento contínuo.</p>
           <p>Os dados ficam salvos de forma <strong>compartilhada e em tempo real</strong> para quem abrir este painel, permitindo o uso simultâneo por mais de uma pessoa. A visualização é aberta a qualquer pessoa com o link; lançar, editar ou excluir eventos exige login em uma conta autorizada (botão "Entrar" no canto da tela).</p>
@@ -3202,6 +3208,12 @@ var SUPA_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS
    a leitura decimal fica ambígua/invertida: "4.10" parece menor que "4.9").
    Ex.: ...v4.8, v4.9, v5.0, v5.1, v5.2... */
 var VERSION_LOG = [
+  {
+    version: 'v9.4', date: '17/11/2026',
+    changes: [
+      'Corrigido espaço desperdiçado nos cards da Agenda, Agenda do Cmt, Logística, Viaturas e Licitações, reportado pelo DG: quando, numa mesma fileira, um card tinha muito mais conteúdo que os vizinhos (ex.: Observações longa), os cards mais curtos eram esticados até a altura do maior, deixando um vão vazio enorme dentro deles. Agora cada card ocupa só a altura do próprio conteúdo.'
+    ]
+  },
   {
     version: 'v9.3', date: '17/11/2026',
     changes: [
