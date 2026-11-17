@@ -2553,7 +2553,7 @@ table.ev-table tbody tr:last-child td{border-bottom:none;}
 
     <div class="cfg-pane" data-cfgpane="sobre">
       <div class="panel">
-        <div class="panel-head"><span class="idx">i</span><h3>Sobre o Painel</h3><button class="version-badge" id="btnVersionLog" title="Relatório técnico de evolução do sistema" type="button">v9.2 · Relatório Técnico</button></div>
+        <div class="panel-head"><span class="idx">i</span><h3>Sobre o Painel</h3><button class="version-badge" id="btnVersionLog" title="Relatório técnico de evolução do sistema" type="button">v9.3 · Relatório Técnico</button></div>
         <div class="about-box">
           <p>Este é o <strong>Painel de Eventos</strong> da Guarda Municipal de Ipatinga (GCMI), já consolidado para o lançamento e o planejamento dos eventos operacionais especiais e administrativos, restando ajustes de polimento contínuo.</p>
           <p>Os dados ficam salvos de forma <strong>compartilhada e em tempo real</strong> para quem abrir este painel, permitindo o uso simultâneo por mais de uma pessoa. A visualização é aberta a qualquer pessoa com o link; lançar, editar ou excluir eventos exige login em uma conta autorizada (botão "Entrar" no canto da tela).</p>
@@ -3202,6 +3202,12 @@ var SUPA_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS
    a leitura decimal fica ambígua/invertida: "4.10" parece menor que "4.9").
    Ex.: ...v4.8, v4.9, v5.0, v5.1, v5.2... */
 var VERSION_LOG = [
+  {
+    version: 'v9.3', date: '17/11/2026',
+    changes: [
+      'Corrigido bug relatado pelo DG: um Editor de Eventos (perfil não-Admin) não conseguia inserir uma modalidade nova pelo atalho "editar" do campo "Modalidade da atuação". Causa raiz era uma regra de permissão do banco (RLS) que ficou desatualizada — liberava esse tipo de conta pra editar Referência de Local/Tipos de Recurso/Tipos de Participante/Categorias da Agenda do Cmt, mas não as 2 listas de Modalidade, criadas depois dessa regra já existir. Corrigida a regra no banco. Além disso, qualquer falha futura ao salvar uma dessas listas (sem permissão, sem rede etc.) agora mostra um aviso explicando o motivo em vez de falhar em silêncio, pra esse tipo de problema nunca mais passar despercebido.'
+    ]
+  },
   {
     version: 'v9.2', date: '30/10/2026',
     changes: [
@@ -5687,7 +5693,18 @@ function updateDomainAccessUI(){
    (Perfis de Acesso) continuam exclusivos de admin, por mexerem em dados
    sensíveis (efetivo, backup completo, quem é admin/editor de cada área) —
    RLS espelhada em config_auth_write no banco (chaves local-refs,
-   resource-types, participant-types liberadas por is_eventos_editor()). */
+   resource-types, participant-types, cmt-categorias liberadas por
+   is_eventos_editor()).
+   v9.3: a política no banco (config_auth_write) tinha ficado sem as chaves
+   modalidades-operacional/modalidades-administrativo nessa mesma lista —
+   "Modalidade da atuação" virou lista editável só na v6.4, depois dessa
+   política já existir, e ninguém atualizou a RLS junto. Resultado: um
+   Editor de Eventos (não Admin) conseguia editar Local/Recurso/Participante
+   pelo atalho "editar" do formulário, mas uma modalidade nova era recusada
+   pelo banco sem nenhum aviso (bug relatado pelo DG, reproduzido com a
+   conta recursoshumanosgcmi@gmail.com). Corrigido direto no banco
+   (migration config_auth_write_add_modalidades), incluindo as 2 chaves no
+   mesmo bloco de is_eventos_editor(). */
 var CFG_PANES_EVENTOS_EDITOR = ['locais','recursos','participantes','modalidades'];
 function updateCfgAccessUI(){
   var loggedIn = !isPublicRestricted();
@@ -8462,6 +8479,11 @@ function reorderableListHTML(listKey){
 function renderReorderableList(listKey){
   document.querySelectorAll('.reorderable-list[data-list="'+listKey+'"]').forEach(function(box){ box.innerHTML = reorderableListHTML(listKey); });
 }
+/* v9.3, a pedido do DG: cfg.save() (upsertConfig no banco) podia falhar
+   calado — sem permissão (RLS) ou sem rede — e nada acontecia na tela:
+   o item simplesmente não aparecia, sem nenhum aviso do motivo. Agora
+   qualquer falha aqui (e em quickListAdd(), logo abaixo — mesma engine)
+   mostra um toast com o motivo, em vez de falhar em silêncio. */
 function handleReorderableListClick(e){
   var btn = e.target.closest('button'); if(!btn || !btn.dataset.act) return;
   var cfg = REORDERABLE_LISTS[btn.dataset.list]; if(!cfg) return;
@@ -8471,7 +8493,10 @@ function handleReorderableListClick(e){
   else if(act==='up' && i>0){ var t1=items[i-1]; items[i-1]=items[i]; items[i]=t1; }
   else if(act==='down' && i<items.length-1){ var t2=items[i+1]; items[i+1]=items[i]; items[i]=t2; }
   else return;
-  cfg.save(items);
+  cfg.save(items).catch(function(err){
+    console.error('handleReorderableListClick save', err);
+    showToast('Não foi possível salvar: '+(err && err.message ? err.message : 'sem permissão ou falha de conexão.'));
+  });
 }
 function renderCfgRefs(){ renderReorderableList('local-refs'); }
 function renderCfgResources(){ renderReorderableList('resource-types'); }
@@ -8496,7 +8521,10 @@ function openQuickListModal(listKey, title, hint, placeholder){
     if(!v) return;
     var cfg = REORDERABLE_LISTS[listKey];
     if((cfg.get()||[]).indexOf(v)!==-1){ showToast('Item já existe.'); return; }
-    cfg.save((cfg.get()||[]).concat([v]));
+    cfg.save((cfg.get()||[]).concat([v])).catch(function(err){
+      console.error('quickListAdd save', err);
+      showToast('Não foi possível adicionar: '+(err && err.message ? err.message : 'sem permissão ou falha de conexão.'));
+    });
     input.value = ''; input.focus();
   });
   $('quickListInput').addEventListener('keydown', function(e){ if(e.key==='Enter'){ e.preventDefault(); $('quickListAdd').click(); } });
