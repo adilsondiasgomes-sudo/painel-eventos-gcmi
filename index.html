@@ -1435,6 +1435,12 @@ details.roster-view summary{
 .escala-sign-block .sign-line{border-top:1px solid var(--text-list-1);}
 .escala-sign-block .sign-name{margin-top:6px;font-size:12px;font-weight:700;color:var(--text-list-1);}
 .escala-sign-block .sign-role{margin-top:1px;font-size:10.5px;color:var(--text-list-2);}
+/* v9.5, a pedido do DG: nenhum documento deste painel (EVENTO ESPECIAL,
+   EVENTOS ESPECIAIS, Relatórios) precisa de paisagem -- sem essa regra, a
+   orientação ficava só na memória do navegador/SO de cada computador, podendo
+   abrir em Paisagem por padrão em máquinas que nunca imprimiram nada daqui
+   ainda. Trava Retrato como padrão em qualquer impressão do painel. */
+@page{size:portrait;}
 @media print{
   /* v8.0: evita que o documento quebre pro meio de uma segunda folha se
      sobrar só uma linha — mantém tudo numa A4 só sempre que o conteúdo
@@ -2559,7 +2565,7 @@ table.ev-table tbody tr:last-child td{border-bottom:none;}
 
     <div class="cfg-pane" data-cfgpane="sobre">
       <div class="panel">
-        <div class="panel-head"><span class="idx">i</span><h3>Sobre o Painel</h3><button class="version-badge" id="btnVersionLog" title="Relatório técnico de evolução do sistema" type="button">v9.4 · Relatório Técnico</button></div>
+        <div class="panel-head"><span class="idx">i</span><h3>Sobre o Painel</h3><button class="version-badge" id="btnVersionLog" title="Relatório técnico de evolução do sistema" type="button">v9.5 · Relatório Técnico</button></div>
         <div class="about-box">
           <p>Este é o <strong>Painel de Eventos</strong> da Guarda Municipal de Ipatinga (GCMI), já consolidado para o lançamento e o planejamento dos eventos operacionais especiais e administrativos, restando ajustes de polimento contínuo.</p>
           <p>Os dados ficam salvos de forma <strong>compartilhada e em tempo real</strong> para quem abrir este painel, permitindo o uso simultâneo por mais de uma pessoa. A visualização é aberta a qualquer pessoa com o link; lançar, editar ou excluir eventos exige login em uma conta autorizada (botão "Entrar" no canto da tela).</p>
@@ -3208,6 +3214,12 @@ var SUPA_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZS
    a leitura decimal fica ambígua/invertida: "4.10" parece menor que "4.9").
    Ex.: ...v4.8, v4.9, v5.0, v5.1, v5.2... */
 var VERSION_LOG = [
+  {
+    version: 'v9.5', date: '04/12/2026',
+    changes: [
+      'A pedido do DG, no documento "EVENTO ESPECIAL" (e em "EVENTOS ESPECIAIS", que usa o mesmo cartão): o campo "Endereço" voltou a aparecer (tinha sido suprimido na v8.4) — mostra rua/número, bairro e cidade/UF, logo abaixo do campo "Local". Além disso, qualquer impressão do painel agora abre travada em orientação Retrato por padrão, em vez de depender da memória do navegador/sistema de cada computador.'
+    ]
+  },
   {
     version: 'v9.4', date: '17/11/2026',
     changes: [
@@ -8664,12 +8676,19 @@ function reportLetterheadHTML(){
    cada evento por escopo (dentro do card daquele evento), não mais por id. */
 function escalaEventInfoHTML(ev){
   var dataTxt = fmtDateRangeLongWithWeekday(ev.data, ev.dataFim);
+  /* v9.5, a pedido do DG: campo Endereço de volta (tinha sido suprimido na
+     v8.4, também a pedido dele, por ser "o único endereço no documento"
+     na época) -- mesma montagem usada no card da Agenda (ec-addr). */
+  var addr = ev.endereco||{};
+  var addrLine1 = [addr.rua, addr.numero].filter(Boolean).join(', ');
+  var addrTxt = addrLine1+(addr.bairro ? ' \u00b7 '+addr.bairro : '')+' \u2014 '+(addr.cidade||'')+'/'+(addr.estado||'');
   return ''+
     '<div class="escala-info-grid">'+
       '<div class="escala-info-item full"><span class="k">Evento</span><span class="v">'+(ev.assunto?esc(ev.assunto):'&mdash;')+'</span></div>'+
       '<div class="escala-info-item"><span class="k">Data</span><span class="v">'+dataTxt+'</span></div>'+
       '<div class="escala-info-item"><span class="k">Horário</span><span class="v">'+horarioLabel(ev)+'</span></div>'+
       '<div class="escala-info-item full"><span class="k">Local</span><span class="v">'+esc(ev.localRef||'')+'</span></div>'+
+      '<div class="escala-info-item full"><span class="k">Endereço</span><span class="v">'+esc(addrTxt)+'</span></div>'+
       '<div class="escala-info-item"><span class="k">Atuação</span><span class="v">'+(ev.modalidade?esc(ev.modalidade):'&mdash;')+'</span></div>'+
       (ev.encerramento ? '<div class="escala-info-item"><span class="k">Encerramento</span><span class="v">'+esc(ev.encerramento)+(ev.dataFim?' ('+fmtDateLong(ev.dataFim)+')':'')+'</span></div>' : '')+
       '<div class="escala-info-item"><span class="k">Solicitante</span><span class="v">'+(ev.solicitante?esc(ev.solicitante):'&mdash;')+'</span></div>'+
@@ -8717,9 +8736,9 @@ function escalaPrintReportHTML(ev){
       '<tbody><tr><td><div class="escala-card">'+
         /* v8.4: a pedido do DG — suprimida a linha "Emitido em DD/MM/AAAA às
            HH:MM" (podia ser confundida com a data do evento, que já aparece
-           logo abaixo no campo "Data") e o campo "Endereço" (rua/bairro/
-           cidade), que era o único endereço no documento. "Local" (referência
-           do ponto) continua. */
+           logo abaixo no campo "Data"). O campo "Endereço" também tinha sido
+           suprimido nessa mesma rodada, mas voltou na v9.5 (também a pedido
+           do DG) — ver escalaEventInfoHTML(). */
         escalaEventInfoHTML(ev)+
         escalaSignatureBlockHTML()+
       '</div></td></tr></tbody>'+
